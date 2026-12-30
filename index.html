@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sydney Gaming</title>
+<script>
+/* ---------- Edit these ---------- */
+var SERVER_NAME = "Sydney Gaming"; // replaced by the server's real name while joining
+var DISCORD = "discord.gg/8GbJesNzgJ";
+var STORY = [
+	"The Empire tightens its hold on the galaxy. Aboard its flagship, fresh recruits arrive by the hour, each hoping to earn a number, a regiment and a name.",
+	"Officers watch from the bridge as the DEFCON level shifts without warning. Every trooper has orders. Not every trooper will follow them.",
+	"Your shuttle is on final approach. Before you step onto the hangar deck, learn the laws of the Empire...."
+];
+var RULES = [
+	"Respect all players and staff.",
+	"No mic spam or chat spam.",
+	"No RDM: do not kill without a valid roleplay reason.",
+	"No FailRP. Stay in character.",
+	"Value your life (FearRP).",
+	"No metagaming: do not use out-of-character information in character.",
+	"No hacking, scripting or exploiting.",
+	"Do not leave to avoid punishment."
+];
+var TIPS = [
+	"Recruits, report to the hangar. A trainer will be assigned to you. (/training)",
+	"Your number is your identity. Your regiment is your family.",
+	"Address officers by rank. Speak when spoken to.",
+	"The Empire remembers every act of loyalty, and every failure. (!profile)",
+	"When the DEFCON alarm sounds, report to your post without delay.",
+	"All hangar traffic must be cleared by the Navy. (!book)",
+	"Weapons stay holstered until the order is given.",
+	"Rebel sympathisers walk among us. Report anything suspicious to the ISB.",
+	"Promotion is earned through discipline, not requested.",
+	"Lord Vader does not tolerate lateness, trooper."
+];
+</script>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #03050b; color: #dfe9ff; font-family: "Franklin Gothic Medium", "Arial Narrow", Arial, sans-serif; }
+#space { position: absolute; top: 0; left: 0; }
+
+#logo { position: absolute; top: 2vh; left: 50%; width: 30vh; height: 30vh; margin-left: -15vh; background: url(logo.png) center / contain no-repeat;
+	-webkit-filter: drop-shadow(0 0 3vh rgba(47,123,255,.45)); filter: drop-shadow(0 0 3vh rgba(47,123,255,.45));
+	-webkit-animation: arrive 5s cubic-bezier(.1,.7,.2,1) both; animation: arrive 5s cubic-bezier(.1,.7,.2,1) both; }
+@-webkit-keyframes arrive { from { -webkit-transform: translateY(30vh) scale(6); opacity: 0; } 25% { opacity: 1; } to { -webkit-transform: none; opacity: 1; } }
+@keyframes arrive { from { transform: translateY(30vh) scale(6); opacity: 0; } 25% { opacity: 1; } to { transform: none; opacity: 1; } }
+
+#crawl { position: absolute; top: 32vh; bottom: 19vh; left: 0; right: 0; overflow: hidden; -webkit-perspective: 45vh; perspective: 45vh; -webkit-perspective-origin: 50% 0; perspective-origin: 50% 0;
+	-webkit-mask-image: -webkit-linear-gradient(top, transparent 4%, #000 40%, #000 90%, transparent); mask-image: linear-gradient(to bottom, transparent 4%, #000 40%, #000 90%, transparent); }
+#plane { position: absolute; left: 50%; bottom: 0; width: 96vh; height: 100%; margin-left: -48vh; -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%; -webkit-transform: rotateX(24deg); transform: rotateX(24deg); }
+#text { position: absolute; top: 100%; left: 0; right: 0; padding: 0 6vh; color: #ffd84d; font-size: 4vh; line-height: 1.32; text-align: justify; }
+#text h1 { margin: 0 0 1vh; font-size: 4.3vh; font-weight: normal; text-align: center; }
+#text h2 { margin: 0 0 5vh; font-size: 8vh; line-height: 1; text-align: center; text-transform: uppercase; }
+#text p { margin: 0 0 4.5vh; }
+#text .rule { text-align: center; margin-bottom: 2.6vh; }
+
+#hud { position: absolute; left: 6vw; right: 6vw; bottom: 3.5vh; font-size: 2vh; }
+#hud:after { content: ""; display: block; clear: both; }
+#tip { height: 3vh; margin-bottom: 2vh; text-align: center; font-size: 2.3vh; -webkit-transition: opacity .5s; transition: opacity .5s; }
+#status { float: left; max-width: 75%; height: 2.6vh; line-height: 2.6vh; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#percent { float: right; line-height: 2.6vh; color: #7fb2ff; }
+#track { clear: both; position: relative; height: .7vh; top: 1vh; margin: 0 0 2.4vh; background: #13213f; overflow: hidden; }
+#bar { position: absolute; top: 0; left: 0; height: 100%; width: 0; background: #2f7bff; box-shadow: 0 0 2vh #2f7bff; -webkit-transition: width .4s; transition: width .4s; }
+#track.waiting #bar { width: 25%; -webkit-animation: scan 2s linear infinite; animation: scan 2s linear infinite; }
+@-webkit-keyframes scan { from { left: -25%; } to { left: 100%; } }
+@keyframes scan { from { left: -25%; } to { left: 100%; } }
+#server { float: left; color: #9fb4dc; }
+#discord { float: right; color: #9fb4dc; }
+</style>
+</head>
+<body>
+<canvas id="space"></canvas>
+<div id="crawl"><div id="plane"><div id="text"></div></div></div>
+<div id="logo"></div>
+<div id="hud">
+	<div id="tip"></div>
+	<div id="status">Contacting the fleet</div><div id="percent"></div>
+	<div id="track" class="waiting"><div id="bar"></div></div>
+	<div id="server"></div><div id="discord"></div>
+</div>
+<script>
+// Written in plain old JavaScript on purpose: some players' GMod uses a very old browser.
+function el(id) { return document.getElementById(id); }
+function set(id, text) { el(id).textContent = text; }
+
+/* ---------- Called by Garry's Mod ---------- */
+var total = 0, needed = 0, progress = 0;
+
+function showProgress(p) {
+	progress = Math.max(progress, Math.min(1, p)); // GMod's counts can jump around, the bar shouldn't
+	el("track").className = "";
+	el("bar").style.width = progress * 100 + "%";
+	set("percent", Math.floor(progress * 100) + "%");
+}
+function update() { if (total > 0) showProgress((total - needed) / total); }
+
+function GameDetails(name, url, map, maxPlayers) {
+	if (name) { set("title", name); document.title = name; }
+	set("server", (name || SERVER_NAME) + (map ? "  |  " + map : "") + (maxPlayers ? "  |  " + maxPlayers + " slots" : ""));
+}
+function SetFilesTotal(n) { total = Number(n) || 0; }
+function SetFilesNeeded(n) { needed = Number(n) || 0; total = Math.max(total, needed); update(); }
+function DownloadingFile(name) { set("status", "Receiving " + name); }
+function SetStatusChanged(text) {
+	set("status", text);
+	if (/sending client info|client info sent|starting lua|lua started/i.test(text)) showProgress(1);
+}
+
+/* ---------- Crawl ---------- */
+function add(tag, text, cls) {
+	var e = document.createElement(tag);
+	e.textContent = text;
+	if (cls) e.className = cls;
+	el("text").appendChild(e);
+	return e;
+}
+add("h1", "Now boarding");
+add("h2", SERVER_NAME).id = "title";
+var i;
+for (i = 0; i < STORY.length; i++) add("p", STORY[i]);
+add("h1", "The laws of the Empire").style.marginBottom = "4vh";
+for (i = 0; i < RULES.length; i++) add("p", RULES[i], "rule");
+set("server", SERVER_NAME);
+set("discord", DISCORD);
+
+/* ---------- Tips ---------- */
+var tip = Math.floor(Math.random() * TIPS.length);
+set("tip", TIPS[tip]);
+setInterval(function () {
+	el("tip").style.opacity = 0;
+	setTimeout(function () {
+		tip = (tip + 1) % TIPS.length;
+		set("tip", TIPS[tip]);
+		el("tip").style.opacity = 1;
+	}, 500);
+}, 7000);
+
+/* ---------- Stars: they stretch towards hyperspace as the download finishes ---------- */
+var canvas = el("space"), ctx = canvas.getContext("2d"), stars = [], w, h, speed = 0.05, crawlY = window.innerHeight * 0.12, last = +new Date();
+function resize() { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; }
+window.onresize = resize;
+resize();
+function star(z) { return { x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: z, blue: Math.random() < 0.3 }; }
+for (i = 0; i < 900; i++) stars.push(star(Math.random() * 0.98 + 0.02));
+
+var nextFrame = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (f) { setTimeout(f, 16); };
+function frame() {
+	var now = +new Date(), dt = Math.min((now - last) / 1000, 0.5), cx = w / 2, cy = h * 0.3;
+	last = now;
+	speed += ((progress >= 1 ? 0.9 : 0.04 + progress * 0.12) - speed) * dt;
+
+	ctx.fillStyle = "#03050b";
+	ctx.fillRect(0, 0, w, h);
+	for (var n = 0; n < stars.length; n++) {
+		var s = stars[n];
+		s.z -= speed * dt;
+		if (s.z <= 0.02) s = stars[n] = star(1);
+		var x = cx + s.x / s.z * cx, y = cy + s.y / s.z * cx, tail = s.z + speed * 0.12;
+		ctx.strokeStyle = s.blue ? "#8db8ff" : "#ffffff";
+		ctx.globalAlpha = Math.min(1, (1 - s.z) * 1.6 + 0.25);
+		ctx.lineWidth = Math.min(3, 0.6 / s.z * 0.5 + 0.6);
+		ctx.beginPath();
+		ctx.moveTo(cx + s.x / tail * cx - 0.5, cy + s.y / tail * cx);
+		ctx.lineTo(x + 0.5, y);
+		ctx.stroke();
+	}
+	ctx.globalAlpha = 1;
+
+	// Crawl upwards, then start again once the last line has gone.
+	crawlY += h * 0.052 * dt;
+	if (crawlY > el("text").offsetHeight + h * 0.6) crawlY = 0;
+	el("text").style.webkitTransform = el("text").style.transform = "translateY(" + -crawlY + "px)";
+	nextFrame(frame);
+}
+frame();
+
+/* ---------- Preview: open index.html#demo in a browser ---------- */
+if (location.hash === "#demo") {
+	GameDetails("Sydney Gaming", "", "gm_construct", 32);
+	SetFilesTotal(120);
+	var left = 120;
+	var demo = setInterval(function () {
+		SetFilesNeeded(--left);
+		DownloadingFile("materials/example_" + (120 - left) + ".vmt");
+		if (left <= 0) { clearInterval(demo); SetStatusChanged("Sending client info..."); }
+	}, 250);
+}
+</script>
+</body>
+</html>
